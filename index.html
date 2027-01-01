@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>日用品の在庫帳</title>
+<meta name="claude:search" content="日用品の在庫と買い物リストを管理するスマホ向けアプリ。残り日数が少ない順に在庫が並び、少なくなった品は店ごとの買い物リストに自動で入る。楽天セールの日程から買い時と買い回りのショップ数も表示する。グレーの見出しと日めくり風の残り日数が目印。household stock tracker, pantry inventory, shopping list.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#17171a);--card:light-dark(#fff,#232327);--ink:light-dark(#1c1d20,#f2f2f4);--sub:light-dark(#5b5d64,#b2b4bb);
+--line:light-dark(#d5d6da,#43444b);--fill:light-dark(#eff0f2,#2e2f35);--head:light-dark(#dcdde1,#34353b);
+--main:light-dark(#3f4147,#e4e5e8);--onmain:light-dark(#fff,#17171a);
+--red:#cf2318;--yel:#ffd21f;--blue:light-dark(#dbe7ff,#24406f);--onblue:light-dark(#173f86,#dce8ff);--err:light-dark(#b81d13,#ff8d83)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:52px;border:0;border-radius:12px;padding:8px 14px;background:var(--fill);font-weight:700;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--main);color:var(--onmain)}
+button.out{background:none;border:2px solid var(--line)}
+button.danger{background:none;color:var(--err);border:2px solid currentColor}
+:focus-visible{outline:3px solid #2f6fe4;outline-offset:2px}
+.wrap{width:100%;max-width:680px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+header{background:var(--head);color:var(--ink);padding:calc(14px + env(safe-area-inset-top)) 0 14px}
+h1{margin:0;font-size:32px;line-height:1.1;font-weight:800}
+header p{margin:4px 0 0;font-weight:600}header p span{display:inline-block;margin-right:10px}
+main{flex:1;overflow-y:auto;overscroll-behavior:contain}
+main .wrap{padding-block:14px 90px}
+ul{list-style:none;margin:0;padding:0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:3px;margin:0 -3px 12px}
+.chips button{flex:none;min-height:44px;border-radius:22px;padding:4px 16px;font-weight:600;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--main);color:var(--onmain)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden}
+.card .top{display:grid;grid-template-columns:96px 1fr;gap:14px;width:100%;text-align:start;background:none;border-radius:0;padding:12px;font-weight:400}
+.tile{border-radius:10px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 2px;align-self:start;line-height:1.2;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.tile b{font-size:38px;line-height:1;font-weight:800;margin:2px 0}
+.tile b.long{font-size:28px;line-height:38px}
+.tile em{font-style:normal;font-size:14px;margin-top:5px}
+.low .tile{background:var(--red);color:#fff}.soon .tile{background:var(--yel);color:#1b1a17}.ok .tile{background:var(--blue);color:var(--onblue)}.none .tile{background:var(--fill);color:var(--sub)}
+.info strong{display:block;font-size:19px;line-height:1.35;overflow-wrap:anywhere}
+.info span{display:block;color:var(--sub);font-size:14px;overflow-wrap:anywhere}
+.bar{height:6px;border-radius:3px;background:var(--fill);margin:7px 0 5px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--onblue)}.low .bar i{background:var(--red)}.soon .bar i{background:#d9a800}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card .two{padding:0 12px 12px}
+.card .two button{min-height:56px;font-size:17px}
+h2{font-size:20px;margin:18px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+h2:first-child{margin-top:0}h2 small{font-size:14px;color:var(--sub);font-weight:600}
+.row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.row .chk{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:center;text-align:start;background:none;padding:12px 4px;min-height:68px;font-weight:400;border-radius:8px}
+.box{width:36px;height:36px;border:3px solid var(--sub);border-radius:10px;display:grid;place-items:center}
+.box svg{width:24px;visibility:hidden}
+[aria-checked=true] .box{background:var(--main);border-color:var(--main);color:var(--onmain)}[aria-checked=true] .box svg{visibility:visible}
+[aria-checked=true] strong{text-decoration:line-through;opacity:.6}
+.row .info strong{font-size:18px}
+.row .qty{min-width:72px;line-height:1.2}.row .qty small{display:block;font-size:13px;font-weight:500;color:var(--sub)}
+.empty{text-align:center;padding:36px 8px;color:var(--sub)}.empty strong{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}.empty button{margin-top:18px;color:var(--ink)}
+footer{border-top:1px solid var(--line);background:var(--bg);padding:10px 0 calc(6px + env(safe-area-inset-bottom));position:relative}
+#actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}
+#actions button{min-height:58px;font-size:17px}
+#actions .pop{background:var(--main);color:var(--onmain)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:6px}
+nav button{background:none;font-size:13px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:54px;color:var(--sub);white-space:nowrap;position:relative}
+nav svg{width:25px;height:25px}
+nav [aria-current=page]{color:var(--ink);background:var(--fill)}
+#badge{position:absolute;top:2px;left:calc(50% + 7px);background:var(--red);color:#fff;border-radius:10px;min-width:20px;padding:0 5px;line-height:20px;font-size:13px}
+#toast{position:absolute;bottom:calc(100% + 10px);left:0;right:0;pointer-events:none}
+#toast>div>div{background:#26272b;color:#fff;border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:6px;pointer-events:auto;box-shadow:0 4px 18px #0005;border:1px solid #55575e}
+#toast span{flex:1;font-size:15px;overflow-wrap:anywhere}#toast button{background:none;color:#fff;text-decoration:underline;text-underline-offset:4px;padding:6px 10px;flex:none}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:680px;max-height:92%;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink);overflow:hidden}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#0009}
+dialog form{display:flex;flex-direction:column;overflow:hidden}
+.body{overflow-y:auto;padding:20px 16px 12px}
+.body h2{font-size:24px;margin:0 0 14px;overflow-wrap:anywhere}.body h3{font-size:17px;margin:24px 0 6px}
+.foot{display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.foot button{min-height:58px;font-size:17px}
+.f{margin-bottom:16px}.f>label,.lab{display:block;font-weight:700;font-size:15px;margin-bottom:5px}
+.f small,.note{display:block;color:var(--sub);font-size:14px;margin:5px 0 0}
+input:not([type=checkbox],[type=radio]),textarea{width:100%;min-height:52px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);font-size:17px;-webkit-appearance:none;appearance:none}
+textarea{min-height:76px;resize:vertical;display:block}
+.f .chips{margin:6px -3px 0}
+.step{display:grid;grid-template-columns:60px 1fr 60px;gap:8px}.step input{text-align:center;font-weight:700;font-size:20px}.step button{font-size:24px;padding:0}
+.sw{display:flex!important;align-items:center;gap:12px;min-height:52px;font-weight:600}.sw input{-webkit-appearance:auto;appearance:auto;width:28px;height:28px;flex:none;accent-color:#2f6fe4}
+.hist li{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.hist button{min-height:48px;background:none;color:var(--err)}
+.err{color:var(--err);font-weight:700;margin:0 0 10px}.err:empty{display:none}
+.stack{display:grid;gap:10px}
+a.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;padding:8px 10px;font-weight:700;text-decoration:none;color:var(--ink);background:var(--fill);text-align:center}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px}.seg button{padding:6px 4px;font-size:15px}.seg [aria-pressed=true]{background:var(--main);color:var(--onmain)}
+.sale{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:14px;margin-bottom:12px}
+.sale h3{margin:0;font-size:18px;overflow-wrap:anywhere}.sale p{margin:4px 0 0;font-size:15px;overflow-wrap:anywhere}.sale .s{color:var(--sub);font-size:14px}
+.sale .big{font-size:24px;font-weight:800;line-height:1.3;margin:2px 0 4px}.sale .two{margin-top:12px}.sale .two>*{font-size:15px}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:700;vertical-align:middle;white-space:nowrap}
+.tag.fix{background:var(--blue);color:var(--onblue)}.tag.exp{border:2px dashed var(--sub);color:var(--ink);padding:0 7px}.tag.now{background:var(--red);color:#fff}.tag.off{background:var(--fill);color:var(--sub)}
+.warn{color:var(--err);font-weight:700}
+.cal{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:10px;font-size:15px;font-variant-numeric:tabular-nums}.cal th{font-size:13px;color:var(--sub)}
+.cal td{height:48px;text-align:center;border:1px solid var(--line);vertical-align:top;padding:3px 0}.cal .f5{font-weight:800}.cal small{display:block;font-size:13px;line-height:1.2;font-weight:700}
+.cal .ev{background:var(--blue);color:var(--onblue)}.cal .ex{outline:2px dashed var(--sub);outline-offset:-3px}.cal .td span{background:var(--main);color:var(--onmain);border-radius:9px;padding:1px 6px}
+.month{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;text-align:center;font-weight:800;font-size:19px;margin-bottom:8px}
+.shops li{border-bottom:1px solid var(--line);padding:10px 0}.shops div{display:flex;justify-content:space-between;gap:10px;font-weight:700}.shops button{width:100%;margin-top:6px;min-height:48px;text-align:start;font-size:15px}
+.shops .got{font-size:15px;margin:6px 0 0}
+.calc{background:var(--fill);border-radius:12px;padding:12px;margin:0 0 16px}.calc b{font-size:20px}.calc:empty{display:none}
+select{width:100%;min-height:52px;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card);color:inherit;font:inherit;font-size:17px}
+.radio{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:0;padding:0;margin:0 0 16px}.radio legend{font-weight:700;font-size:15px;margin-bottom:5px;padding:0}.radio label{border:2px solid var(--line);border-radius:12px;padding:0 12px}
+details summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+@media(max-height:560px){header{padding-block:8px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1 id="title">在庫</h1><p id="summary"></p></div></header>
+<main id="main"><div class="wrap" id="view"></div></main>
+<footer>
+  <div id="toast" role="status"></div>
+  <div class="wrap">
+    <div id="actions"></div>
+    <nav aria-label="画面の切り替え">
+      <button data-act="tab" data-tab="stock" id="tab-stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9"/></svg>在庫</button>
+      <button data-act="tab" data-tab="list" id="tab-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h3l3 12h10l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/></svg>買い物<span id="badge"></span></button>
+      <button data-act="tab" data-tab="sale" id="tab-sale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 17l6-4"/></svg>セール</button>
+      <button data-act="undo" id="undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4L3 9l5 5M3 9h11a6 6 0 010 12h-4"/></svg>取り消す</button>
+      <button data-act="settings" id="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>設定</button>
+    </nav>
+  </div>
+</footer>
+<dialog id="sheet"></dialog>
+
+<script id="core">
+/* 計算と状態の更新だけを行う部分。画面(DOM)には触れない */
+const Core = (() => {
+  const DEFAULTS = { autoDays: 5, urgentDays: 2, leadDays: 3 }; // leadDays: 在庫切れ予測日の何日前を購入期限にするか
+  const FIVE_URL = 'https://event.rakuten.co.jp/card/pointday/';
+  const SHOP_MIN = 1000;   // 買い回りで1ショップに数える税込金額
+  const EVENT_MAX = 60;    // セール1件の最長日数
+  const WINDOW = 6;        // 自動計算に使う直近の購入記録の数（＝直近5回の間隔）
+  const MIN_RECORDS = 3;   // 自動計算を始める購入記録の数
+  const KEEP = 50;         // 1商品あたり残す購入記録の数
+
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+  const emptyState = () => ({ version: 2, settings: { ...DEFAULTS }, items: [], extras: [], events: [], fives: {}, fiveDefault: { memo: '', url: FIVE_URL }, extraLog: [] });
+
+  // 日付は 'YYYY-MM-DD'。差は暦日で数える（時刻や夏時間の影響を受けない）
+  // 「今」は端末の時間帯に関係なく日本時間（UTC+9、夏時間なし）。日時は 'YYYY-MM-DDTHH:mm' で、文字列のまま大小を比べられる
+  const toNow = d => new Date(d.getTime() + 9 * 36e5).toISOString().slice(0, 16);
+  const toDate = d => toNow(d).slice(0, 10);
+  const dayNum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+  const addDays = (s, n) => new Date((dayNum(s) + n) * 864e5).toISOString().slice(0, 10);
+  const validDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(dayNum(s)) && addDays(s, 0) === s;
+  const validTime = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(s) && validDate(s.slice(0, 10));
+  const webUrl = v => { try { const u = new URL(text(v, 1000)); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
+
+  const int = (v, min, max, def) => { const n = Math.round(Number(v)); return v === '' || v == null || !isFinite(n) ? def : Math.min(max, Math.max(min, n)); };
+  const text = (v, len) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, len);
+  const money = v => int(v, 0, 9999999, null);
+
+  const last = it => it.history[it.history.length - 1] || null;
+
+  // 購入記録から「qty個で何日もつか」を計算。記録が足りなければ null
+  // 間隔の合計 ÷ その間に使った数（最後の購入分はまだ使い切っていないので除く）× qty
+  function estimate(it, qty = it.qty) {
+    if (it.history.length < MIN_RECORDS) return null;
+    const h = it.history.slice(-WINDOW);
+    const span = dayNum(h[h.length - 1].date) - dayNum(h[0].date);
+    const used = h.slice(0, -1).reduce((a, r) => a + r.qty, 0);
+    return Math.max(1, Math.round(span / used * qty));
+  }
+  const isAuto = it => !it.fixed && it.history.length >= MIN_RECORDS;
+  const daysOf = it => isAuto(it) ? estimate(it) : it.days;
+  // 前回の購入分が何日もつか（いつもと違う数を買ったときは比例させる）
+  const lasts = it => Math.max(1, Math.round(daysOf(it) * (last(it) ? last(it).qty / it.qty : 1)));
+  const remaining = (it, today) => last(it) ? dayNum(last(it).date) + lasts(it) - dayNum(today) : null;
+
+  function status(it, today, s) {
+    const r = remaining(it, today);
+    if (r === null) return 'none';
+    return r <= Math.min(s.urgentDays, s.autoDays) ? 'low' : r <= s.autoDays ? 'soon' : 'ok';
+  }
+  const isLow = (it, today, s) => { const r = remaining(it, today); return r !== null && r <= s.autoDays; };
+  const onList = (it, today, s) => it.checked || it.want || (!it.skip && isLow(it, today, s));
+
+  const sortedItems = (st, today) => st.items.map(it => [it, remaining(it, today) ?? Infinity])
+    .sort((a, b) => (a[1] === b[1] ? a[0].name.localeCompare(b[0].name, 'ja') : a[1] - b[1])).map(x => x[0]);
+
+  // 店ごとの買い物リスト: [{store, rows:[{kind, ref, name, qty, checked}]}]
+  function shoppingList(st, today) {
+    const rows = [
+      ...sortedItems(st, today).filter(it => onList(it, today, st.settings)).map(it => ({ kind: 'item', ref: it, name: it.name, store: it.store, qty: it.listQty ?? it.qty, checked: it.checked })),
+      ...st.extras.map(x => ({ kind: 'extra', ref: x, name: x.name, store: x.store, qty: x.qty, checked: x.checked }))];
+    const g = new Map();
+    for (const r of rows) { if (!g.has(r.store)) g.set(r.store, []); g.get(r.store).push(r); }
+    return [...g].sort(([a], [b]) => !a ? 1 : !b ? -1 : a.localeCompare(b, 'ja')).map(([store, rows]) => ({ store, rows }));
+  }
+
+  // 日付順にそろえ、同じ日の記録は1件にまとめる
+  function tidy(history) {
+    const out = [];
+    for (const r of [...history].sort((a, b) => dayNum(a.date) - dayNum(b.date))) {
+      const p = out[out.length - 1];
+      if (p && p.date === r.date) { p.qty += r.qty; for (const k of ['price', 'ship', 'points']) if (r[k] != null) p[k] = (p[k] ?? 0) + r[k]; p.shop = r.shop || p.shop; p.at = r.at ?? p.at; }
+      else out.push({ date: r.date, qty: r.qty, price: r.price ?? null, ship: r.ship ?? null, points: r.points ?? null, shop: r.shop || '', at: r.at ?? null });
+    }
+    return out.slice(-KEEP);
+  }
+  function clearList(it) { it.want = it.skip = it.checked = false; it.listQty = it.listPrice = it.listShip = it.listPoints = null; }
+
+  // price は送料込みの支払額。ship はそのうちの送料、points は付与予定ポイント
+  function buy(it, { date, qty, price = null, ship = null, points = null, shop = '', at = null }) {
+    it.history = tidy([...it.history, { date, qty, price, ship, points, shop, at }]);
+    if (price != null) it.price = price;
+    clearList(it);
+  }
+  const planQty = it => it.listQty ?? it.qty;
+  const planTotal = x => x.listPrice == null ? null : x.listPrice + (x.listShip ?? 0);
+  const shopOf = x => x.rakuten ? x.shop : '';
+  // リストに入力した数・価格で購入を記録する（now は日本時間の日時）
+  const buyPlanned = (it, now) => buy(it, { date: now.slice(0, 10), at: validTime(now) ? now : null, qty: planQty(it), price: planTotal(it), ship: it.listShip, points: it.listPoints, shop: shopOf(it) });
+  function want(it) { it.want = true; it.skip = false; }
+  // リストから外す。自動で入った品は次に買うまで自動追加しない
+  function unlist(it, today, s) { const low = isLow(it, today, s); clearList(it); it.skip = low; }
+
+  // チェック済みをまとめて反映。在庫の品は購入記録に、単発の品はリストから消す
+  function complete(st, now) {
+    const items = st.items.filter(it => it.checked), extras = st.extras.filter(x => x.checked);
+    for (const it of items) buyPlanned(it, now);
+    // 単発の品は在庫に残らないので、買い回りの集計用に楽天での購入だけ控えておく
+    for (const x of extras) if (shopOf(x) && planTotal(x) != null) st.extraLog.push({ name: x.name, shop: x.shop, price: planTotal(x), ship: x.listShip, date: now.slice(0, 10), at: validTime(now) ? now : null });
+    st.extraLog = st.extraLog.slice(-100);
+    st.extras = st.extras.filter(x => !x.checked);
+    return { items: items.length, extras: extras.length };
+  }
+
+  /* ---------- 楽天のセール ---------- */
+  const KINDS = { marathon: 'お買い物マラソン', supersale: '楽天スーパーSALE', other: 'その他のセール' };
+  const isFive = d => Number(d.slice(8)) % 5 === 0 && Number(d.slice(8)) <= 30;
+  const fiveInfo = (st, d) => ({ memo: st.fives[d]?.memo ?? st.fiveDefault.memo, url: st.fives[d]?.url ?? st.fiveDefault.url, entered: !!st.fives[d]?.entered });
+  const fiveEvent = (st, d) => ({ id: d, five: true, name: '5と0のつく日', start: d + 'T00:00', end: d + 'T23:59', confirmed: true, ...fiveInfo(st, d) });
+  const fiveDays = (from, to) => { const a = []; for (let d = from; d <= to; d = addDays(d, 1)) if (isFive(d)) a.push(d); return a; };
+  const isOpen = (ev, now) => ev.start <= now && now <= ev.end;   // 終了時刻の「分」までは開催中
+  // セールのうち d 日にあたる時間。なければ null（d日 0:00 ちょうどの終了は前日までとみなす）
+  function slot(ev, d) {
+    const a = d + 'T00:00', b = d + 'T23:59';
+    return ev.start <= b && ev.end > a ? { from: ev.start > a ? ev.start : a, to: ev.end < b ? ev.end : b } : null;
+  }
+  const mins = s => dayNum(s.slice(0, 10)) * 1440 + Number(s.slice(11, 13)) * 60 + Number(s.slice(14));
+
+  // 今日〜購入期限に買える日の候補。良い順に並べる
+  // 重なる日 > マラソン等 > 5と0のつく日。同じなら 確定 > 予想、開催時間が長い日、期限に近い日
+  function saleDays(st, now, deadline) {
+    const today = now.slice(0, 10), out = [];
+    if (deadline < today) return out;
+    const add = (d, ev, sl) => sl.to >= now && out.push({ date: d, from: sl.from, to: sl.to, event: ev, five: isFive(d), confirmed: !ev || ev.confirmed, rank: ev ? (isFive(d) ? 3 : 2) : 1, len: mins(sl.to) - mins(sl.from) });
+    for (const ev of st.events) {
+      const last = ev.end.slice(0, 10) < deadline ? ev.end.slice(0, 10) : deadline;
+      for (let d = ev.start.slice(0, 10) > today ? ev.start.slice(0, 10) : today; d <= last; d = addDays(d, 1)) { const sl = slot(ev, d); if (sl) add(d, ev, sl); }
+    }
+    for (let d = deadline; d >= today; d = addDays(d, -1)) if (isFive(d)) { add(d, null, { from: d + 'T00:00', to: d + 'T23:59' }); break; }
+    return out.sort((a, b) => b.rank - a.rank || b.confirmed - a.confirmed || b.len - a.len || (a.date < b.date ? 1 : -1));
+  }
+
+  // 買い時: type = none(記録なし) / now(今買う) / today(今がセール) / wait(その日まで待つ)
+  function judge(st, it, now) {
+    const l = last(it), today = now.slice(0, 10);
+    if (!l) return { type: 'none' };
+    const out = addDays(l.date, lasts(it)), deadline = addDays(out, -st.settings.leadDays);
+    const c = saleDays(st, now, deadline), best = c[0];
+    if (!best) return { type: 'now', out, deadline, late: deadline < today };
+    const type = best.date === today && best.from <= now ? 'today' : 'wait';
+    return { type, out, deadline, best, sure: best.confirmed ? null : c.find(x => x.confirmed) || null };
+  }
+
+  // 1個あたりの実質単価 =（送料込みの支払額 − ポイント）÷ 数
+  const unit = (total, points, qty) => total == null ? null : (total - (points ?? 0)) / qty;
+  function compare(it, now = unit(planTotal(it), it.listPoints, planQty(it))) {
+    const past = it.history.filter(r => r.price != null).map(r => unit(r.price, r.points, r.qty));
+    if (!past.length) return { now, last: null, avg: null, min: null };
+    return { now, last: past[past.length - 1], avg: past.reduce((a, b) => a + b, 0) / past.length, min: Math.min(...past) };
+  }
+
+  // 買い回りの集計。買う必要のある品（リストの品と、このセールで買うと判定した品）と購入済みだけを数える
+  function kaimawari(st, ev, now) {
+    const shops = new Map(), noShop = [], open = isOpen(ev, now), today = now.slice(0, 10);
+    const g = shop => { const k = shop.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(); if (!shops.has(k)) shops.set(k, { shop, rows: [], bought: 0, planned: 0, missing: 0 }); return shops.get(k); };
+    const within = r => r.at ? r.at >= ev.start && r.at <= ev.end : !!slot(ev, r.date);
+    const bought = (name, r) => { if (!r.shop || !within(r)) return; const s = g(r.shop), v = r.price == null ? null : Math.max(0, r.price - (r.ship ?? 0)); s.rows.push({ name, price: v, bought: true }); v == null ? s.missing++ : s.bought += v; };
+    const plan = (x, kind) => { const row = { name: x.name, kind, id: x.id, price: x.listPrice, bought: false }; if (!x.shop) return noShop.push(row); const s = g(x.shop); s.rows.push(row); row.price == null ? s.missing++ : s.planned += row.price; };
+    for (const it of st.items) {
+      for (const r of it.history) bought(it.name, r);
+      if (!it.rakuten || it.skip && !it.want && !it.checked) continue;
+      const j = judge(st, it, now), listed = onList(it, today, st.settings);
+      if (j.type === 'none' ? listed : j.best ? j.best.event === ev : listed && open) plan(it, 'item');
+    }
+    for (const r of st.extraLog) bought(r.name, r);
+    for (const x of st.extras) if (x.rakuten) plan(x, 'extra');
+    const list = [...shops.values()].map(s => ({ ...s, total: s.bought + s.planned, ok: s.bought + s.planned >= SHOP_MIN })).sort((a, b) => b.total - a.total);
+    return { shops: list, noShop, count: list.filter(s => s.ok).length, done: list.filter(s => s.bought >= SHOP_MIN).length };
+  }
+  const searchUrl = name => `https://search.rakuten.co.jp/search/mall/${encodeURIComponent(name)}/`;
+
+  const makeEvent = o => {
+    const start = validTime(o.start) ? o.start : '', end = validTime(o.end) ? o.end : '';
+    return start && end && start < end && dayNum(end.slice(0, 10)) - dayNum(start.slice(0, 10)) <= EVENT_MAX
+      ? { id: text(o.id, 40) || newId(), kind: KINDS[o.kind] ? o.kind : 'other', name: text(o.name, 60) || KINDS[o.kind] || KINDS.other, start, end, confirmed: o.confirmed === true, memo: text(o.memo, 1000), url: webUrl(o.url), entered: o.entered === true } : null;
+  };
+  const makeBuy = o => ({ rakuten: o.rakuten === true, shop: text(o.shop, 60), listPrice: money(o.listPrice), listShip: money(o.listShip), listPoints: money(o.listPoints) });
+  const makeRecord = r => ({ date: r.date, qty: int(r.qty, 1, 999, 1), price: money(r.price), ship: money(r.ship), points: money(r.points), shop: text(r.shop, 60), at: validTime(r.at) && r.at.slice(0, 10) === r.date ? r.at : null });
+
+  const makeItem = o => ({
+    id: text(o.id, 40) || newId(), name: text(o.name, 60), category: text(o.category, 30), store: text(o.store, 30),
+    qty: int(o.qty, 1, 999, 1), days: int(o.days, 1, 3650, 30), fixed: o.fixed === true, price: money(o.price), memo: text(o.memo, 500),
+    history: tidy((Array.isArray(o.history) ? o.history : []).filter(r => r && validDate(r.date)).map(makeRecord)),
+    want: o.want === true, skip: o.skip === true, checked: o.checked === true, listQty: int(o.listQty, 1, 999, null),
+    ...makeBuy(o), rakuten: o.rakuten !== false // 在庫の品は、外さないかぎり買い時を判定する
+  });
+  const makeExtra = o => ({ id: text(o.id, 40) || newId(), name: text(o.name, 60), store: text(o.store, 30), qty: int(o.qty, 1, 999, 1), memo: text(o.memo, 500), checked: o.checked === true, ...makeBuy(o) });
+
+  const serialize = (st, now = new Date()) => JSON.stringify({ app: 'nichiyohin', exportedAt: toNow(now) + '+09:00', ...st }, null, 2);
+
+  // 読み込んだJSONを検査して安全な形に整える。形が違うときは例外
+  function parse(json) {
+    let o;
+    try { o = JSON.parse(json); } catch { throw new Error('JSONとして読み取れませんでした。'); }
+    if (!o || !Array.isArray(o.items)) throw new Error('このアプリで書き出したデータではないようです。');
+    if (o.version > 2) throw new Error('新しいバージョンのデータなので読み込めません。');
+    const seen = new Set(); let dropped = 0;
+    const clean = (arr, make) => (Array.isArray(arr) ? arr : []).flatMap(x => {
+      const r = x && typeof x === 'object' ? make(x) : null;
+      if (!r || !r.name) { dropped++; return []; }
+      if (seen.has(r.id)) r.id = newId();
+      seen.add(r.id); return [r];
+    });
+    const s = o.settings || {};
+    const fives = {}, obj = v => v && typeof v === 'object' ? v : {}, fd = obj(o.fiveDefault);
+    for (const [d, v] of Object.entries(obj(o.fives))) if (validDate(d) && isFive(d) && v && typeof v === 'object') {
+      fives[d] = { entered: v.entered === true };
+      if (v.memo != null) fives[d].memo = text(v.memo, 1000);
+      if (v.url != null) fives[d].url = webUrl(v.url);
+    }
+    const state = { version: 2, settings: { autoDays: int(s.autoDays, 0, 365, DEFAULTS.autoDays), urgentDays: int(s.urgentDays, 0, 365, DEFAULTS.urgentDays), leadDays: int(s.leadDays, 0, 60, DEFAULTS.leadDays) },
+      items: clean(o.items, makeItem), extras: clean(o.extras, makeExtra), events: clean(o.events, makeEvent),
+      fives, fiveDefault: { memo: text(fd.memo, 1000), url: fd.url == null ? FIVE_URL : webUrl(fd.url) },
+      extraLog: (Array.isArray(o.extraLog) ? o.extraLog : []).filter(r => r && validDate(r.date)).slice(-100).map(r => { const { qty, points, ...x } = makeRecord(r); return { name: text(r.name, 60), ...x }; }) };
+    return { state, dropped };
+  }
+  return { KINDS, SHOP_MIN, EVENT_MAX, emptyState, toNow, toDate, validTime, webUrl, isFive, fiveDays, fiveEvent, isOpen, slot, judge, unit, compare, kaimawari, searchUrl, planQty, planTotal, shopOf, buyPlanned, makeEvent, addDays, dayNum, validDate, int, money, last, estimate, isAuto, daysOf, lasts, remaining, status, isLow, onList, sortedItems, shoppingList, tidy, buy, want, unlist, complete, makeItem, makeExtra, serialize, parse, MIN_RECORDS };
+})();
+</script>
+
+<script>
+{
+const KEY = 'nichiyohin:data', UNDO = 'nichiyohin:undo', UNDO_MAX = 10;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const yen = n => n.toLocaleString('ja-JP') + '円';
+const md = s => { const [y, m, d] = s.split('-').map(Number); return `${y === +today().slice(0, 4) ? '' : y + '年'}${m}月${d}日`; };
+const now = () => Core.toNow(new Date()), today = () => now().slice(0, 10); // どちらも日本時間
+const hm = s => `${+s.slice(11, 13)}:${s.slice(14)}`, wd = d => '日月火水木金土'[(Core.dayNum(d) + 4) % 7], mdt = s => `${md(s.slice(0, 10))}(${wd(s.slice(0, 10))}) ${hm(s)}`;
+const en = n => yen(Math.round(n * 10) / 10);
+const STATUS = { low: '切れそう', soon: 'そろそろ', ok: '余裕あり', none: '記録なし' };
+const CATS = ['紙類', '洗剤', '風呂・洗面', '食品', '薬・衛生'];
+
+let state = Core.emptyState(), undo = [], tab = 'stock', cat = '', seg = 'judge', month = today().slice(0, 7), shownKey = '', toastTimer, loadError = '';
+
+/* ---------- 保存と取り消し ---------- */
+function load() {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch { loadError = 'このブラウザではデータを保存できません。'; }
+  state = Core.emptyState(); undo = [];
+  if (raw) try { state = Core.parse(raw).state; } catch {
+    loadError = '保存データが壊れていて読めませんでした。元のデータは別名で残しています。';
+    try { localStorage.setItem(KEY + ':broken', raw); } catch {}
+  }
+  try { const u = JSON.parse(localStorage.getItem(UNDO)); if (Array.isArray(u)) undo = u; } catch {}
+}
+function save() {
+  const put = () => localStorage.setItem(KEY, JSON.stringify(state));
+  let ok = true;
+  try { put(); } catch { try { localStorage.removeItem(UNDO); put(); } catch { ok = false; } }
+  if (ok) try { localStorage.setItem(UNDO, JSON.stringify(undo)); } catch { try { localStorage.removeItem(UNDO); } catch {} }
+  return ok;
+}
+// データを変える操作はすべてここを通す（直前の状態を残してから変更する）
+function act(label, fn, toastOpt) {
+  const before = JSON.stringify(state);
+  const r = fn();
+  if (JSON.stringify(state) === before) { render(); return r; }
+  undo.push({ label, before }); undo = undo.slice(-UNDO_MAX);
+  const ok = save(); render();
+  if (!ok) toast('保存できませんでした。画面を閉じると変更が失われます。');
+  else if (toastOpt !== false) toast(label, { undo: true, ...toastOpt });
+  return r;
+}
+function doUndo() {
+  const u = undo.pop(); if (!u) return;
+  try { state = Core.parse(u.before).state; } catch { return; }
+  const ok = save(); render(); toast(ok ? `取り消しました：${u.label}` : '保存できませんでした。');
+}
+function toast(msg, { undo: u, detail } = {}) {
+  clearTimeout(toastTimer);
+  $('toast').innerHTML = `<div class="wrap"><div><span>${esc(msg)}</span>${detail ? `<button data-act="editlast" data-id="${esc(detail)}">数・価格</button>` : ''}${u ? '<button data-act="undo">取り消す</button>' : ''}</div></div>`;
+  toastTimer = setTimeout(() => $('toast').innerHTML = '', 7000);
+}
+
+/* ---------- 画面 ---------- */
+const item = id => state.items.find(x => x.id === id);
+const extra = id => state.extras.find(x => x.id === id);
+const uniq = a => [...new Set(a.filter(Boolean))];
+
+function card(it, t) {
+  const r = Core.remaining(it, t), s = Core.status(it, t, state.settings), l = Core.last(it), listed = Core.onList(it, t, state.settings);
+  const pct = r === null ? 0 : Math.max(0, Math.min(100, r / Core.lasts(it) * 100));
+  const mode = it.fixed ? '固定' : Core.isAuto(it) ? '自動計算' : '初期値';
+  const n = r === null ? '–' : Math.abs(r);
+  return `<li class="card ${s}" data-item="${esc(it.id)}">
+  <button class="top" data-act="edit" data-id="${esc(it.id)}">
+    <span class="tile"><span>${r === null ? '購入日' : r < 0 ? '予定より' : 'あと'}</span><b class="${String(n).length > 3 ? 'long' : ''}">${n}</b><span>${r === null ? '' : r < 0 ? '日超過' : '日'}</span><em>${STATUS[s]}</em></span>
+    <span class="info"><strong>${esc(it.name)}</strong>
+      ${r === null ? '' : `<span class="bar" aria-hidden="true"><i style="width:${pct}%"></i></span>`}
+      <span>${esc([it.category, it.store].filter(Boolean).join('・') || '分類なし')}</span>
+      <span>${it.qty}個で約${Core.daysOf(it)}日（${mode}）</span>
+      ${it.rakuten && r !== null ? `<span>楽天：${esc(verdict(Core.judge(state, it, now())))}</span>` : ''}
+      <span>${l ? `前回 ${md(l.date)}に${l.qty}個` : '「買った」で記録が始まります'}${it.price != null ? `・${yen(it.price)}` : ''}</span>
+      ${it.memo ? `<span>${esc(it.memo)}</span>` : ''}</span>
+  </button>
+  <div class="two"><button class="main" data-act="buy" data-id="${esc(it.id)}">買った</button>
+  ${listed ? `<button class="out" data-act="unlist" data-id="${esc(it.id)}">リストから外す</button>` : `<button data-act="want" data-id="${esc(it.id)}">なくなりそう</button>`}</div></li>`;
+}
+function row(r) {
+  const x = r.ref, p = Core.planTotal(x), id = esc(x.id);
+  const sub = [r.kind === 'extra' ? '単発' : x.category, r.kind === 'item' && x.price != null ? `前回 ${yen(x.price)}` : '', r.kind === 'item' && x.rakuten && Core.last(x) ? `楽天：${verdict(Core.judge(state, x, now()))}` : '', x.memo].filter(Boolean).join('・');
+  return `<li class="row"><button class="chk" role="checkbox" aria-checked="${r.checked}" data-act="check" data-kind="${r.kind}" data-id="${id}">
+    <span class="box"><svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="3.5"><path d="M4 12l6 6L20 6"/></svg></span><span class="info"><strong>${esc(r.name)}</strong>${sub ? `<span>${esc(sub)}</span>` : ''}</span></button>
+    <button class="qty" data-act="${r.kind === 'item' ? 'listedit' : 'extra'}" data-id="${id}" aria-label="${esc(r.name)}の数などを変更">${r.qty}個<small>${p != null ? yen(p) : '変更'}</small></button></li>`;
+}
+function render() {
+  const t = today(), groups = Core.shoppingList(state, t), rows = groups.flatMap(g => g.rows), done = rows.filter(r => r.checked).length;
+  shownKey = viewKey();
+  $('title').textContent = { stock: '在庫', list: '買い物リスト', sale: '楽天セール' }[tab];
+  for (const k of ['stock', 'list', 'sale']) k === tab ? $('tab-' + k).setAttribute('aria-current', 'page') : $('tab-' + k).removeAttribute('aria-current');
+  $('badge').textContent = rows.length; $('badge').hidden = !rows.length;
+  $('undo').disabled = !undo.length;
+  if (tab === 'sale') renderSale();
+  else if (tab === 'stock') {
+    const c = { low: 0, soon: 0, ok: 0, none: 0 }; state.items.forEach(i => c[Core.status(i, t, state.settings)]++);
+    $('summary').innerHTML = state.items.length ? Object.keys(c).filter(k => c[k] || k === 'low').map(k => `<span>${STATUS[k]} ${c[k]}</span>`).join(' ') : 'まだ登録がありません';
+    const cats = uniq(state.items.map(i => i.category)); if (!cats.includes(cat)) cat = '';
+    $('view').innerHTML = !state.items.length
+      ? `<div class="empty"><strong>よく買う日用品を登録しましょう</strong>残り日数を数えて、少なくなったら買い物リストに入れます。<br><button data-act="sample">サンプルを入れて試す</button></div>`
+      : (cats.length > 1 ? `<div class="chips" role="group" aria-label="カテゴリで絞り込み">${['', ...cats].map(c => `<button data-act="cat" data-cat="${esc(c)}" aria-pressed="${c === cat}">${esc(c || 'すべて')}</button>`).join('')}</div>` : '')
+        + `<ul>${Core.sortedItems(state, t).filter(i => !cat || i.category === cat).map(i => card(i, t)).join('')}</ul>`;
+    $('actions').innerHTML = '<button class="pop" data-act="new">商品を登録</button>';
+  } else {
+    $('summary').textContent = rows.length ? `${rows.length}品のうち${done}品をチェック済み` : '買うものはありません';
+    $('view').innerHTML = rows.length ? groups.map(g => `<section><h2>${esc(g.store || '店の指定なし')}<small>${g.rows.length}品</small></h2><ul>${g.rows.map(row).join('')}</ul></section>`).join('')
+      : `<div class="empty"><strong>いまは買うものがありません</strong>残り${state.settings.autoDays}日以内の商品がここに自動で入ります。在庫の「なくなりそう」でも追加できます。</div>`;
+    $('actions').innerHTML = `<button data-act="extra">単発の品を追加</button><button class="pop" data-act="complete" ${done ? '' : 'disabled'}>購入完了${done ? `（${done}品）` : ''}</button>`;
+  }
+}
+
+/* ---------- セール ---------- */
+// 画面を描き直すべき変化（日付の変わり目・セールの開始と終了）を表す文字列
+const viewKey = () => { const n = now(); return n.slice(0, 10) + state.events.map(e => +(e.start <= n) + +(e.end < n)).join(''); };
+const tag = ev => `<span class="tag ${ev.confirmed ? 'fix' : 'exp'}">${ev.confirmed ? '確定' : '予想'}</span>`;
+const safeLink = (url, label) => url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${label}</a>` : '';
+function verdict(j) {
+  if (j.type === 'none') return '購入日の記録がないため判定できません';
+  if (j.type === 'now') return '今買う';
+  const guess = j.best.confirmed ? '' : '（予想）';
+  if (j.type === 'today') return `今日買う${guess}`;
+  const d = j.best.date, at = j.best.from.endsWith('T00:00') ? '' : ` ${hm(j.best.from)}`;
+  return `${d === today() ? '今日' : md(d)}${at}まで待つ${guess}`;
+}
+const saleName = c => [c.event?.name, c.five ? '5と0のつく日' : ''].filter(Boolean).join(' ＋ ');
+function notEntered(c) {
+  const e = []; if (c.event && !c.event.entered) e.push(c.event.name); if (c.five && !Core.fiveEvent(state, c.date).entered) e.push('5と0のつく日'); return e;
+}
+function priceLine(it, c = Core.compare(it)) {
+  const past = c.last == null ? '過去の購入価格の記録がありません' : `過去の単価：前回 ${en(c.last)}・平均 ${en(c.avg)}・最安 ${en(c.min)}`;
+  if (c.now == null) return `<p class="s">${past}</p>`;
+  const d = c.last == null ? null : Math.round((c.now - c.last) * 10) / 10;
+  return `<p><b>実質 ${en(c.now)}／個</b>${d == null ? '' : `　前回${d === 0 ? 'と同じ' : `より${yen(Math.abs(d))}${d < 0 ? '安い' : '高い'}`}${c.now < c.min ? '・過去最安' : ''}`}</p><p class="s">${past}</p>`;
+}
+function judgeCard(it) {
+  const j = Core.judge(state, it, now()), b = j.best, miss = b ? notEntered(b) : [];
+  return `<li class="sale" data-judge="${esc(it.id)}"><h3>${esc(it.name)}</h3><p class="big">${esc(verdict(j))}</p>
+    ${b ? `<p>${tag(b)} ${esc(saleName(b))}${b.to.endsWith('T23:59') ? '' : `（${hm(b.to)}まで）`}</p>` : ''}
+    ${j.sure ? `<p>確定しているのは ${md(j.sure.date)}（${esc(saleName(j.sure))}）</p>` : ''}
+    ${j.type === 'now' ? `<p>${j.late ? '購入期限を過ぎています' : '購入期限までにセールがありません'}</p>` : ''}
+    ${miss.length ? `<p class="warn">未エントリー：${esc(miss.join('、'))}</p>` : ''}
+    ${j.out ? `<p class="s">購入期限 ${md(j.deadline)}・在庫切れ予測 ${md(j.out)}</p>` : ''}
+    ${priceLine(it)}
+    <div class="two">${safeLink(Core.searchUrl(it.name), '楽天で検索')}<button data-act="listedit" data-id="${esc(it.id)}">価格を入力</button></div></li>`;
+}
+function eventCard(ev) {
+  const n = now(), over = ev.end < n, a = `data-id="${esc(ev.id)}" data-five="${ev.five ? 1 : ''}"`;
+  return `<li class="sale" data-event="${esc(ev.id)}"><h3>${esc(ev.name)} ${tag(ev)} ${Core.isOpen(ev, n) ? '<span class="tag now">開催中</span>' : over ? '<span class="tag off">終了</span>' : ''}</h3>
+    <p>${ev.five ? `${md(ev.id)}(${wd(ev.id)})` : `${mdt(ev.start)} 〜 ${mdt(ev.end)}`}</p>
+    ${ev.memo ? `<p class="s" style="white-space:pre-line">${esc(ev.memo)}</p>` : ''}
+    <button class="sw" role="checkbox" aria-checked="${ev.entered}" data-act="enter" ${a} style="width:100%;background:none;padding:6px 0"><span class="box"><svg viewBox="0 0 24 24" aria-hidden="true" stroke-width="3.5"><path d="M4 12l6 6L20 6"/></svg></span>エントリー済み</button>
+    <div class="two" style="margin-top:6px">${safeLink(ev.url, 'エントリーページ')}<button data-act="event" ${a} ${ev.url ? '' : 'style="grid-column:1/-1"'}>編集</button></div></li>`;
+}
+function calendar() {
+  const [y, m] = month.split('-').map(Number), first = month + '-01', lead = (Core.dayNum(first) + 4) % 7, len = Core.dayNum(shiftMonth(1) + '-01') - Core.dayNum(first), t = today();
+  const cells = Array.from({ length: Math.ceil((lead + len) / 7) * 7 }, (_, i) => {
+    const n = i - lead + 1; if (n < 1 || n > len) return '<td></td>';
+    const d = Core.addDays(first, n - 1), evs = state.events.filter(e => Core.slot(e, d)), five = Core.isFive(d), sure = evs.some(e => e.confirmed);
+    const mark = evs.length ? (sure ? '' : '予想') || 'セール' : five ? '5と0' : '';
+    return `<td class="${d === t ? 'td ' : ''}${five ? 'f5 ' : ''}${evs.length ? sure ? 'ev' : 'ex' : ''}"><span>${n}</span>${mark ? `<small>${evs.length && five ? '重なる' : mark}</small>` : ''}</td>`;
+  });
+  let rows = ''; for (let i = 0; i < cells.length; i += 7) rows += `<tr>${cells.slice(i, i + 7).join('')}</tr>`;
+  return `<div class="month"><button data-act="month" data-d="-1" aria-label="前の月">‹</button><span>${y}年${m}月</span><button data-act="month" data-d="1" aria-label="次の月">›</button></div>
+    <table class="cal"><thead><tr>${[...'日月火水木金土'].map(w => `<th scope="col">${w}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+    <p class="note" style="margin-bottom:14px">色つきは確定したセール、点線は予想です。「重なる」は5と0のつく日との重なりです。時刻はすべて日本時間です。</p>`;
+}
+const shiftMonth = n => { const [y, m] = month.split('-').map(Number), k = y * 12 + m - 1 + n; return `${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}`; };
+function shopsView(ev) {
+  const k = Core.kaimawari(state, ev, now());
+  const line = r => r.bought ? `<p class="got">${esc(r.name)}　${r.price == null ? '価格の記録なし' : yen(r.price)}（購入済み）</p>` : `<button data-act="${r.kind === 'item' ? 'listedit' : 'extra'}" data-id="${esc(r.id)}">${esc(r.name)}　${r.price == null ? '価格を入力' : yen(r.price)}</button>`;
+  return `<section class="sale" data-kai="${esc(ev.id)}"><h3>${esc(ev.name)} ${tag(ev)}</h3><p class="s">${mdt(ev.start)} 〜 ${mdt(ev.end)}</p>
+    <p class="big">1,000円以上のショップ ${k.count}件</p><p>うち購入済み ${k.done}件</p>
+    <ul class="shops">${k.shops.map(s => `<li><div><span>${esc(s.shop)}</span><span>${yen(s.total)}</span></div><p class="s">${s.ok ? '1,000円以上' : '1,000円未満（数に入りません）'}${s.missing ? `・価格未入力 ${s.missing}品` : ''}</p>${s.rows.map(line).join('')}</li>`).join('')}
+    ${k.noShop.length ? `<li><div><span>ショップ未設定</span></div><p class="s">品を押してショップ名を入れると集計します。</p>${k.noShop.map(line).join('')}</li>` : ''}</ul>
+    ${k.shops.length + k.noShop.length ? '' : '<p>このセールで買う予定の品はありません。</p>'}</section>`;
+}
+function renderSale() {
+  const n = now(), t = n.slice(0, 10), fives = Core.fiveDays(t, Core.addDays(t, 31)).map(d => Core.fiveEvent(state, d));
+  const live = state.events.filter(e => e.end >= n), over = state.events.filter(e => e.end < n).sort((a, b) => a.start < b.start ? 1 : -1);
+  const all = [...live, ...fives].sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0), cur = all.filter(e => Core.isOpen(e, n)), next = all.find(e => e.start > n);
+  const nm = e => e.name + (e.confirmed ? '' : '（予想）');
+  $('summary').textContent = cur.length ? `開催中：${cur.map(nm).join('、')}` : next ? `次は${md(next.start.slice(0, 10))}の${nm(next)}` : '';
+  let h = `<div class="seg" role="group" aria-label="表示の切り替え">${[['judge', '買い時'], ['cal', 'カレンダー'], ['shops', '買い回り']].map(([k, v]) => `<button data-act="seg" data-seg="${k}" id="seg-${k}" aria-pressed="${seg === k}">${v}</button>`).join('')}</div>`;
+  if (seg === 'judge') {
+    const its = Core.sortedItems(state, t).filter(i => i.rakuten), off = state.items.length - its.length;
+    h += its.length ? `<ul>${its.map(judgeCard).join('')}</ul>` : '<div class="empty"><strong>判定する商品がありません</strong>在庫に商品を登録すると、楽天での買い時を表示します。</div>';
+    if (off) h += `<p class="note">「楽天で買う」を外した${off}品は表示していません。商品の編集で変えられます。</p>`;
+  } else if (seg === 'cal') {
+    h += calendar() + `<ul>${all.map(eventCard).join('')}</ul>` + (over.length ? `<details><summary>終了したセール（${over.length}件）</summary><ul>${over.map(eventCard).join('')}</ul></details>` : '');
+  } else {
+    const k = live.filter(e => e.kind !== 'other').sort((a, b) => a.start < b.start ? -1 : 1);
+    h += k.length ? k.map(shopsView).join('') + '<p class="note">買い物リストの品と、このセールで買うと判定した品だけを集計します。金額は送料を除いた税込価格です。数え方の正式な条件は、各セールの公式ページで確認してください。</p>'
+      : '<div class="empty"><strong>予定されているマラソン・スーパーSALEがありません</strong>下の「セールを登録」から、開始と終了の日時を入れてください。</div>';
+  }
+  $('view').innerHTML = h;
+  $('actions').innerHTML = '<button class="pop" data-act="event">セールを登録</button>';
+}
+function eventSheet(id, five) {
+  const ev = five ? Core.fiveEvent(state, id) : state.events.find(e => e.id === id);
+  const o = ev || { kind: 'marathon', name: Core.KINDS.marathon, start: '', end: '', confirmed: false, memo: '', url: '', entered: false };
+  const dt = (i, v) => input(i, v, 'type="datetime-local"');
+  openSheet(five ? `${md(id)} 5と0のつく日` : ev ? 'セールを編集' : 'セールを登録',
+    (five ? '' : field('e-kind', '種類', `<select id="e-kind">${Object.entries(Core.KINDS).map(([k, v]) => `<option value="${k}" ${k === o.kind ? 'selected' : ''}>${v}</option>`).join('')}</select>`) +
+      field('e-name', '名前', input('e-name', o.name, 'maxlength="60"')) + field('e-start', '開始（日本時間）', dt('e-start', o.start)) + field('e-end', '終了（日本時間）', dt('e-end', o.end), '「1:59まで」なら 1:59 と入力します。') +
+      `<fieldset class="radio"><legend>日程</legend>${[['0', '予想'], ['1', '確定']].map(([v, l]) => `<label class="sw"><input type="radio" name="e-conf" id="e-conf${v}" value="${v}" ${(v === '1') === o.confirmed ? 'checked' : ''}>${l}</label>`).join('')}</fieldset>`) +
+    field('e-memo', '条件メモ', `<textarea id="e-memo" maxlength="1000" placeholder="例：楽天カード払い、ポイント上限など">${esc(o.memo)}</textarea>`) +
+    field('e-url', 'エントリーURL', input('e-url', o.url, 'type="url" inputmode="url" placeholder="https://"')) +
+    `<label class="sw f"><input type="checkbox" id="e-entered" ${o.entered ? 'checked' : ''}>エントリー済み</label>` +
+    (five ? '<label class="sw f"><input type="checkbox" id="e-all" checked>メモとURLを、ほかの5と0のつく日にも使う</label>' : '') +
+    (ev && !five ? `<button type="button" class="danger" data-act="delevent" data-id="${esc(id)}" style="width:100%">このセールを削除</button>` : ''),
+    () => {
+      const raw = $('e-url').value.trim(), url = Core.webUrl(raw), memo = $('e-memo').value.trim(), entered = $('e-entered').checked;
+      if (raw && !url) return fail('エントリーURLは https:// から入力してください。');
+      if (five) {
+        const everywhere = $('e-all').checked; closeSheet();
+        return act(`${md(id)}の5と0のつく日を変更しました`, () => {
+          if (everywhere) { state.fiveDefault = { memo, url }; for (const f of Object.values(state.fives)) { delete f.memo; delete f.url; } }
+          state.fives[id] = everywhere ? { entered } : { entered, memo, url };
+        });
+      }
+      const start = $('e-start').value.slice(0, 16), end = $('e-end').value.slice(0, 16), name = $('e-name').value.trim();
+      if (!Core.validTime(start) || !Core.validTime(end)) return fail('開始と終了の日時を入力してください。');
+      if (end <= start) return fail('終了は開始より後の日時にしてください。');
+      const n = Core.makeEvent({ id: ev?.id, kind: $('e-kind').value, name, start, end, confirmed: $('e-conf1').checked, memo, url, entered });
+      if (!n) return fail(`セールの期間は${Core.EVENT_MAX}日以内にしてください。`);
+      const i = state.events.findIndex(e => e.id === n.id); closeSheet();
+      act(`「${n.name}」を${i < 0 ? '登録' : '変更'}しました`, () => { i < 0 ? state.events.push(n) : state.events[i] = n; });
+      if (i < 0) { seg = 'cal'; month = start.slice(0, 7); render(); }
+    }, ev ? '保存' : '登録する');
+}
+
+/* ---------- 下から出る入力シート ---------- */
+let onSubmit = null, draft = null;
+function openSheet(title, body, submit, label = '保存', cancel = 'やめる') {
+  onSubmit = submit;
+  $('sheet').innerHTML = `<form novalidate><div class="body"><h2 tabindex="-1" autofocus>${esc(title)}</h2><p class="err" id="err" role="alert"></p>${body}</div>
+    <div class="foot" ${submit ? '' : 'style="grid-template-columns:1fr"'}><button type="button" data-act="close">${cancel}</button>${submit ? `<button class="main">${label}</button>` : ''}</div></form>`;
+  if (!$('sheet').open) $('sheet').showModal();
+}
+const closeSheet = () => { $('sheet').close(); };
+const fail = m => { $('err').textContent = m; $('err').scrollIntoView({ block: 'center' }); return false; };
+const field = (id, label, html, note = '') => `<div class="f"><label for="${id}" id="${id}-l">${label}</label>${html}${note ? `<small id="${id}-n">${note}</small>` : ''}</div>`;
+const input = (id, val, attr = '') => `<input id="${id}" value="${esc(val)}" autocomplete="off" ${attr}>`;
+const stepper = (id, val, min = 1, max = 999) => `<div class="step"><button type="button" data-act="step" data-for="${id}" data-d="-1" aria-label="減らす">−</button>${input(id, val, `type="number" inputmode="numeric" min="${min}" max="${max}"`)}<button type="button" data-act="step" data-for="${id}" data-d="1" aria-label="増やす">＋</button></div>`;
+const picks = (id, vals) => vals.length ? `<div class="chips">${vals.map(v => `<button type="button" data-act="pick" data-for="${id}" data-v="${esc(v)}">${esc(v)}</button>`).join('')}</div>` : '';
+const stores = () => uniq([...state.items, ...state.extras].map(x => x.store));
+const num = (id, min, max) => { const e = $(id), n = Number(e?.value); return e && e.value.trim() !== '' && Number.isInteger(n) && n >= min && n <= max ? n : null; };
+const priceOk = id => { const e = $(id); return !e.validity.badInput && (e.value.trim() === '' || (Number(e.value) >= 0 && Number(e.value) <= 9999999)); };
+const priceInput = (id, v) => input(id, v ?? '', 'type="number" inputmode="numeric" min="0" placeholder="未入力でもOK"');
+
+const shops = () => uniq([...state.items, ...state.extras].map(x => x.shop));
+const shopField = (id, v) => field(id, '楽天のショップ名', input(id, v, 'maxlength="60"') + picks(id, shops()), '買い回りの集計に使います。');
+const planFields = (x, qty) => field('l-price', '商品価格（税込・合計、送料は除く）', priceInput('l-price', x.listPrice)) + field('l-ship', '送料（円）', priceInput('l-ship', x.listShip), '送料無料なら空欄のままで大丈夫です。') +
+  field('l-points', '付与予定ポイント', priceInput('l-points', x.listPoints)) + '<div class="calc" id="l-calc" aria-live="polite"></div>';
+const planRead = () => ({ listPrice: Core.money($('l-price').value), listShip: $('l-ship') ? Core.money($('l-ship').value) : null, listPoints: $('l-points') ? Core.money($('l-points').value) : null });
+function planError() {
+  if (!['l-price', 'l-ship', 'l-points'].every(i => !$(i) || priceOk(i))) return '価格・送料・ポイントは0以上の数字で入力してください。';
+  const p = planRead(); return p.listPrice == null && (p.listShip != null || p.listPoints != null) ? '商品価格も入力してください。' : '';
+}
+let calcItem = null;
+function drawCalc() {
+  const c = $('l-calc'); if (!c) return;
+  const p = planRead(), q = num('l-qty', 1, 999) ?? num('x-qty', 1, 999), total = Core.planTotal(p), u = q && !planError() ? Core.unit(total, p.listPoints, q) : null;
+  c.innerHTML = u == null ? '' : `<p style="margin:0">送料込み ${yen(total)} − ${(p.listPoints ?? 0).toLocaleString('ja-JP')}ポイント</p>` + (calcItem ? priceLine(calcItem, Core.compare(calcItem, u)) : `<p><b>実質 ${en(u)}／個</b></p>`);
+}
+function itemSheet(it) {
+  const isNew = !it, l = it && Core.last(it);
+  const o = it || { name: '', category: '', store: '', qty: 1, days: 30, price: null, memo: '', fixed: false, history: [], rakuten: true, shop: '' };
+  draft = { id: it?.id, history: structuredClone(o.history), days: o.days, qty: o.qty, auto: null };
+  openSheet(isNew ? '商品を登録' : '商品を編集',
+    field('f-name', '商品名', input('f-name', o.name, 'maxlength="60" placeholder="例：トイレットペーパー"')) +
+    field('f-cat', 'カテゴリ', input('f-cat', o.category, 'maxlength="30"') + picks('f-cat', uniq([...state.items.map(i => i.category), ...CATS]))) +
+    field('f-store', '買う店', input('f-store', o.store, 'maxlength="30" placeholder="例：ドラッグストア"') + picks('f-store', stores())) +
+    `<label class="sw f"><input type="checkbox" id="f-rakuten" ${o.rakuten ? 'checked' : ''}>楽天で買う（買い時を判定する）</label>` + shopField('f-shop', o.shop) +
+    field('f-qty', '1回に買う数', stepper('f-qty', o.qty)) +
+    field('f-days', '', stepper('f-days', o.days, 1, 3650) + picks('f-days', ['7', '14', '30', '60', '90']), ' ') +
+    `<label class="sw f"><input type="checkbox" id="f-fixed" ${o.fixed ? 'checked' : ''}>もつ日数を固定する（自動で更新しない）</label>` +
+    field('f-date', '最後に買った日', input('f-date', l?.date ?? '', `type="date" max="${today()}"`), isNew ? 'わからなければ空欄のままで大丈夫です。' : '記録の訂正用です。新しく買ったときは在庫の「買った」を押してください。') +
+    field('f-lastqty', 'そのとき買った数', stepper('f-lastqty', l?.qty ?? o.qty)) +
+    field('f-price', '前回の価格（送料込みで支払った合計・円）', priceInput('f-price', o.price)) +
+    field('f-memo', 'メモ', `<textarea id="f-memo" maxlength="500">${esc(o.memo)}</textarea>`) +
+    (isNew ? '' : `<div class="lab">購入の記録</div><ul class="hist" id="hist"></ul><button type="button" class="danger" data-act="delete" data-id="${esc(o.id)}" style="width:100%;margin-top:22px">この商品を削除</button>`),
+    saveItem, isNew ? '登録する' : '保存');
+  drawDays(); drawHist();
+}
+// 自動計算中は計算値を表示して入力を止め、「固定」を入れると編集できる
+function drawDays() {
+  const q = num('f-qty', 1, 999) ?? 1, e = $('f-days'), auto = !$('f-fixed').checked && draft.history.length >= Core.MIN_RECORDS;
+  $('f-days-l').textContent = `${q}個でだいたい何日もつか`;
+  if (auto) { if (draft.auto !== true) draft.days = e.value; e.value = Core.estimate(draft, q); }
+  else if (draft.auto && !$('f-fixed').checked) e.value = draft.days;
+  draft.auto = auto; e.disabled = auto;
+  document.querySelectorAll('[data-for="f-days"]').forEach(b => b.disabled = auto);
+  const left = Core.MIN_RECORDS - draft.history.length;
+  $('f-days-n').textContent = auto ? '購入記録から自動計算しています。変えるときは下の「固定する」を入れてください。' : $('f-fixed').checked ? 'この日数をずっと使います。' : left > 0 ? `初期値です。購入記録があと${left}回たまると自動で更新します。` : '';
+}
+function drawHist() {
+  const h = $('hist'); if (!h) return;
+  h.innerHTML = draft.history.map((r, i) => `<li><span>${md(r.date)}　${r.qty}個${r.price != null ? `　${yen(r.price)}（実質 ${en(Core.unit(r.price, r.points, r.qty))}／個）` : ''}</span><button type="button" data-act="delhist" data-i="${i}" aria-label="${md(r.date)}の記録を消す">消す</button></li>`).reverse().join('') || '<li>まだありません</li>';
+}
+function saveItem() {
+  const name = $('f-name').value.trim(), qty = num('f-qty', 1, 999), days = num('f-days', 1, 3650), date = $('f-date').value, lastQty = num('f-lastqty', 1, 999);
+  if (!name) return fail('商品名を入力してください。');
+  if (!qty || !lastQty) return fail('数は1〜999の整数で入力してください。');
+  if (!days) return fail('もつ日数は1〜3650の整数で入力してください。');
+  if (!priceOk('f-price')) return fail('価格は0以上の数字で入力してください。');
+  if ($('f-date').validity.badInput || (date && (!Core.validDate(date) || date > today()))) return fail('最後に買った日は、今日までの日付を入力してください。');
+  if (!date && draft.history.length) return fail('購入日を消すときは、下の「購入の記録」から消してください。');
+  const price = Core.money($('f-price').value), old = draft.id ? item(draft.id) : null, l = Core.last(draft);
+  if (draft.id && !old) { closeSheet(); return toast('この商品はすでに削除されています。'); }
+  const priceChanged = price !== (old?.price ?? null);
+  let history = draft.history;
+  if (date) {
+    const rec = { ...(l || { shop: $('f-rakuten').checked ? $('f-shop').value : '' }), date, qty: lastQty, price: priceChanged ? price : l?.price ?? null, at: l?.date === date ? l.at : null };
+    history = [...history.slice(0, -1), rec];
+  }
+  const v = { name, qty, category: $('f-cat').value, store: $('f-store').value, days: draft.auto ? draft.days : days, fixed: $('f-fixed').checked, rakuten: $('f-rakuten').checked, shop: $('f-shop').value, price, memo: $('f-memo').value, history };
+  closeSheet();
+  act(old ? `「${name}」を変更しました` : `「${name}」を登録しました`, () => {
+    const n = Core.makeItem({ ...(old || {}), ...v });
+    old ? state.items[state.items.indexOf(old)] = n : state.items.push(n);
+  });
+}
+
+// 購入の数・価格・日付を入力。edit=true なら直近の記録を直す
+function buySheet(id, edit) {
+  const it = item(id); if (!it) return;
+  const l = Core.last(it);
+  openSheet(`「${it.name}」を${edit ? '買った記録' : '追加で買った'}`,
+    (edit ? '' : `<p>今日はすでに${l.qty}個の購入を記録しています。さらに買った分があれば入力してください。</p>`) +
+    field('b-qty', '買った数', stepper('b-qty', edit ? l.qty : it.qty)) +
+    field('b-price', '送料込みで支払った合計（円）', priceInput('b-price', edit ? l.price : null)) +
+    (it.rakuten ? field('b-ship', 'うち送料（円）', priceInput('b-ship', edit ? l.ship : null)) + field('b-points', '付与予定ポイント', priceInput('b-points', edit ? l.points : null)) : '') +
+    (edit ? field('b-date', '買った日', input('b-date', l.date, `type="date" max="${today()}"`)) : ''),
+    () => {
+      const qty = num('b-qty', 1, 999), date = edit ? $('b-date').value : today(), price = Core.money($('b-price').value), x = item(id);
+      if (!qty) return fail('数は1〜999の整数で入力してください。');
+      if (!['b-price', 'b-ship', 'b-points'].every(i => !$(i) || priceOk(i))) return fail('価格・送料・ポイントは0以上の数字で入力してください。');
+      const ship = $('b-ship') ? Core.money($('b-ship').value) : l.ship, points = $('b-points') ? Core.money($('b-points').value) : l.points;
+      if ((ship ?? 0) > (price ?? 0)) return fail('送料は、支払った合計に含めて入力してください。');
+      if (!Core.validDate(date) || date > today()) return fail('今日までの日付を入力してください。');
+      closeSheet(); if (!x) return;
+      act(`「${x.name}」の購入を${edit ? '直しました' : '追加しました'}`, () => {
+        const rec = { date, qty, price, ship: edit || $('b-ship') ? ship : null, points: edit || $('b-points') ? points : null, shop: edit ? l.shop : Core.shopOf(x), at: !edit ? now() : date === l.date ? l.at : null };
+        if (edit) x.history = x.history.slice(0, -1); Core.buy(x, rec);
+      });
+    }, edit ? '保存' : '追加で記録');
+}
+function listSheet(id) {
+  const it = item(id); if (!it) return;
+  openSheet(it.name, field('l-qty', '今回買う数', stepper('l-qty', it.listQty ?? it.qty)) +
+    (it.rakuten ? shopField('l-shop', it.shop) + planFields(it) + `<div class="f">${safeLink(Core.searchUrl(it.name), '楽天で検索')}</div>` : field('l-price', '支払った合計（円）', priceInput('l-price', it.listPrice), it.price != null ? `前回は${yen(it.price)}でした。` : '')) +
+    (Core.onList(it, today(), state.settings) ? '' : '<p class="note">まだ買い物リストには入っていません。</p>') +
+    (!Core.onList(it, today(), state.settings) ? `<button type="button" data-act="wantsave" data-id="${esc(id)}" style="width:100%;margin-top:8px">保存して買い物リストに追加</button>` : `<button type="button" class="out" data-act="unlist" data-id="${esc(id)}" style="width:100%">今回はリストから外す</button>`),
+    () => saveList(id));
+  calcItem = it; drawCalc();
+}
+function saveList(id, add) {
+  const qty = num('l-qty', 1, 999), x = item(id), bad = planError();
+  if (!qty) return fail('数は1〜999の整数で入力してください。');
+  if (bad) return fail(bad);
+  const v = planRead(), shop = $('l-shop')?.value.trim(); closeSheet(); if (!x) return;
+  act(add ? `「${x.name}」を買い物リストに追加しました` : `「${x.name}」の数・価格を変更しました`, () => { Object.assign(x, v, { listQty: qty === x.qty ? null : qty }); if (shop != null) x.shop = shop; if (add) Core.want(x); });
+}
+function extraSheet(id) {
+  const x = extra(id), o = x || { name: '', store: '', qty: 1, memo: '', rakuten: false, shop: '' };
+  openSheet(x ? '単発の品を編集' : '単発の品を追加', (x ? '' : '<p>在庫では管理せず、今回だけ買うものです。</p>') +
+    field('x-name', '品名', input('x-name', o.name, 'maxlength="60" placeholder="例：電池"')) +
+    field('x-store', '買う店', input('x-store', o.store, 'maxlength="30"') + picks('x-store', stores())) +
+    field('x-qty', '数', stepper('x-qty', o.qty)) + field('x-memo', 'メモ', input('x-memo', o.memo, 'maxlength="500"')) +
+    `<label class="sw f"><input type="checkbox" id="x-rakuten" ${o.rakuten ? 'checked' : ''}>楽天で買う（買い回りに含める）</label><div id="x-more" ${o.rakuten ? '' : 'hidden'}>${shopField('x-shop', o.shop)}${planFields(o)}</div>` +
+    (x ? `<button type="button" class="danger" data-act="delextra" data-id="${esc(id)}" style="width:100%">リストから消す</button>` : ''),
+    () => {
+      const name = $('x-name').value.trim(), qty = num('x-qty', 1, 999), rakuten = $('x-rakuten').checked, bad = rakuten && planError();
+      if (!name) return fail('品名を入力してください。');
+      if (!qty) return fail('数は1〜999の整数で入力してください。');
+      if (bad) return fail(bad);
+      const v = { name, qty, store: $('x-store').value, memo: $('x-memo').value, rakuten, shop: $('x-shop').value, ...(rakuten ? planRead() : { listPrice: null, listShip: null, listPoints: null }) }, cur = id && extra(id);
+      closeSheet();
+      act(`「${name}」を${cur ? '変更' : 'リストに追加'}しました`, () => { const n = Core.makeExtra({ ...(cur || {}), ...v }); cur ? state.extras[state.extras.indexOf(cur)] = n : state.extras.push(n); });
+    }, x ? '保存' : '追加する');
+  calcItem = null; drawCalc();
+}
+function settingsSheet() {
+  const s = state.settings;
+  openSheet('設定・保存',
+    field('s-auto', '残り何日以内で買い物リストに入れるか', stepper('s-auto', s.autoDays, 0, 365), 'この日数以内で「そろそろ」と表示します。') +
+    field('s-urgent', '残り何日以内を「切れそう」にするか', stepper('s-urgent', s.urgentDays, 0, 365)) +
+    field('s-lead', '在庫切れ予測日の何日前を購入期限にするか', stepper('s-lead', s.leadDays, 0, 60), '楽天の買い時の判定に使います。') +
+    `<h3>データの書き出し</h3><p class="note">データはこのブラウザの中だけにあります。機種変更や万一に備えて、ときどき書き出してください。</p>
+    <div class="two" style="margin-top:10px"><button type="button" data-act="export">ファイルに保存</button><button type="button" data-act="copy">コピーする</button></div>
+    <p class="note" id="io" role="status"></p>
+    <h3>データの読み込み</h3><div class="stack"><label for="im-file" class="lab" style="margin:0">書き出したファイルを選ぶ</label><input type="file" id="im-file" accept=".json,application/json,text/plain">
+    <label for="im-text" class="lab" style="margin:0">または、コピーした内容を貼り付ける</label><textarea id="im-text" spellcheck="false"></textarea><button type="button" data-act="paste">貼り付けた内容を読み込む</button></div>`,
+    () => {
+      const a = num('s-auto', 0, 365), u = num('s-urgent', 0, 365), ld = num('s-lead', 0, 60);
+      if (a === null || u === null) return fail('日数は0〜365の整数で入力してください。');
+      if (ld === null) return fail('購入期限は0〜60日前の整数で入力してください。');
+      if (u > a) return fail('「切れそう」の日数は、リストに入れる日数以下にしてください。');
+      closeSheet(); act('設定を変更しました', () => { state.settings = { autoDays: a, urgentDays: u, leadDays: ld }; });
+    });
+}
+function confirmImport(json) {
+  let p; try { p = Core.parse(json); } catch (e) { return fail(e.message); }
+  openSheet('データを入れ替えますか？', `<p>いまのデータ（商品${state.items.length}件・単発${state.extras.length}件）を、読み込むデータ（商品${p.state.items.length}件・単発${p.state.extras.length}件）に入れ替えます。あとから「取り消す」で戻せます。</p>${p.dropped ? `<p>内容が不完全な${p.dropped}件は読み込めません。</p>` : ''}`,
+    () => { closeSheet(); act('データを読み込みました', () => { state = p.state; }); }, '入れ替える');
+}
+async function exportFile() {
+  const name = `nichiyohin-${today()}.json`, data = Core.serialize(state), io = m => { if ($('io')) $('io').textContent = m; };
+  try {
+    if (window.claude?.use) { // claude.ai上で開いた場合はブラウザのダウンロードが使えない
+      const d = await claude.use('downloads');
+      if (!d) return io('ここではファイルに保存できません。「コピーする」を使ってください。');
+      await d.save({ filename: name, data });
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+    io(`${name} を書き出しました。`);
+  } catch { io('保存されませんでした。「コピーする」も使えます。'); }
+}
+async function copyData() {
+  const s = Core.serialize(state);
+  try { await navigator.clipboard.writeText(s); $('io').textContent = 'コピーしました。メモアプリなどに貼り付けて保管してください。'; }
+  catch { $('im-text').value = s; $('im-text').select(); $('io').textContent = '自動でコピーできませんでした。下の欄に出した内容をコピーしてください。'; }
+}
+function sample() {
+  const t = today(), fut = n => Core.addDays(t, n), ago = n => Core.addDays(t, -n), h = (...a) => a.map(([n, qty = 1, price = null]) => ({ date: ago(n), qty, price }));
+  act('サンプルを入れました', () => {
+    state.items.push(...[
+      { name: 'トイレットペーパー', category: '紙類', store: 'ドラッグストア', days: 30, price: 598, history: h([91], [60], [29, 1, 598]), memo: '12ロール・ダブル' },
+      { name: '食器用洗剤', category: '洗剤', store: 'ドラッグストア', days: 45, price: 328, history: h([40, 1, 328]) },
+      { name: '牛乳', category: '食品', store: 'スーパー', qty: 2, days: 6, price: 436, history: h([2, 2, 436]), rakuten: false },
+      { name: 'シャンプー詰め替え', category: '風呂・洗面', store: 'ドラッグストア', days: 50, price: 780, history: h([12, 1, 780]) },
+      { name: 'ゴミ袋 45L', category: '紙類', store: '100円ショップ', days: 60, history: [] }].map(Core.makeItem));
+    state.extras.push(Core.makeExtra({ name: '単3電池', store: '100円ショップ' }));
+    state.events.push(Core.makeEvent({ kind: 'marathon', name: 'お買い物マラソン（サンプル）', start: fut(2) + 'T20:00', end: fut(8) + 'T01:59', confirmed: false }));
+  });
+}
+
+/* ---------- 操作 ---------- */
+const on = {
+  tab: d => { tab = d.tab; render(); $('main').scrollTop = 0; },
+  cat: d => { cat = d.cat; render(); },
+  seg: d => { seg = d.seg; render(); $('main').scrollTop = 0; },
+  month: d => { month = shiftMonth(+d.d); render(); },
+  event: d => eventSheet(d.id, !!d.five),
+  enter: d => {
+    const ev = d.five ? Core.fiveEvent(state, d.id) : state.events.find(e => e.id === d.id); if (!ev) return;
+    act(`「${ev.name}」を${ev.entered ? '未エントリー' : 'エントリー済み'}にしました`, () => { if (d.five) state.fives[d.id] = { ...state.fives[d.id], entered: !ev.entered }; else ev.entered = !ev.entered; });
+  },
+  delevent: d => { const ev = state.events.find(e => e.id === d.id); closeSheet(); ev && act(`「${ev.name}」を削除しました`, () => { state.events = state.events.filter(e => e !== ev); }); },
+  wantsave: d => saveList(d.id, true),
+  undo: doUndo, settings: settingsSheet, close: closeSheet, sample,
+  new: () => itemSheet(), edit: d => item(d.id) && itemSheet(item(d.id)),
+  buy: d => {
+    const it = item(d.id); if (!it) return;
+    if (Core.last(it)?.date === today()) return buySheet(d.id, false); // 二度押しで二重に記録しない
+    act(`「${it.name}」を${it.listQty ?? it.qty}個買いました`, () => Core.buyPlanned(it, now()), { detail: it.id });
+  },
+  editlast: d => { $('toast').innerHTML = ''; buySheet(d.id, true); },
+  want: d => { const it = item(d.id); it && act(`「${it.name}」を買い物リストに追加しました`, () => Core.want(it)); },
+  unlist: d => { const it = item(d.id); closeSheet(); it && act(`「${it.name}」をリストから外しました`, () => Core.unlist(it, today(), state.settings)); },
+  check: d => { const x = (d.kind === 'item' ? item : extra)(d.id); x && act(`「${x.name}」のチェックを${x.checked ? '外しました' : '入れました'}`, () => { x.checked = !x.checked; if (d.kind === 'item' && !x.checked && !Core.onList(x, today(), state.settings)) Core.want(x); }, false); },
+  listedit: d => listSheet(d.id), extra: d => extraSheet(d.id),
+  delextra: d => { const x = extra(d.id); closeSheet(); x && act(`「${x.name}」をリストから消しました`, () => { state.extras = state.extras.filter(y => y !== x); }); },
+  complete: () => {
+    const n = [...state.items, ...state.extras].filter(x => x.checked).length;
+    n && act(`${n}品の購入を記録しました`, () => Core.complete(state, now()));
+  },
+  delete: d => { const it = item(d.id); closeSheet(); it && act(`「${it.name}」を削除しました`, () => { state.items = state.items.filter(x => x !== it); }); },
+  delhist: d => {
+    const wasLast = +d.i === draft.history.length - 1; draft.history.splice(+d.i, 1);
+    if (wasLast) { const l = Core.last(draft); $('f-date').value = l?.date ?? ''; if (l) $('f-lastqty').value = l.qty; }
+    drawHist(); drawDays();
+  },
+  step: d => { const e = $(d.for); e.value = Core.int((Number(e.value) || 0) + Number(d.d), +e.min, +e.max, +e.min); e.dispatchEvent(new Event('input', { bubbles: true })); },
+  pick: d => { $(d.for).value = d.v; },
+  export: exportFile, copy: copyData, paste: () => confirmImport($('im-text').value)
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) on[b.dataset.act](b.dataset); });
+$('sheet').addEventListener('submit', e => { e.preventDefault(); onSubmit?.(); });
+$('sheet').addEventListener('input', e => {
+  if (e.target.id === 'f-qty') { // 登録時は「そのとき買った数」も合わせて変える
+    if (!draft.id && !draft.touched) $('f-lastqty').value = e.target.value;
+    drawDays();
+  }
+  if (e.target.id === 'f-lastqty') draft.touched = true;
+  if (e.target.id === 'f-fixed') drawDays();
+  if (e.target.id === 'x-rakuten') $('x-more').hidden = !e.target.checked;
+  if (e.target.id === 'e-kind' && ['', ...Object.values(Core.KINDS)].includes($('e-name').value.trim())) $('e-name').value = Core.KINDS[e.target.value];
+  drawCalc();
+});
+$('sheet').addEventListener('change', async e => { if (e.target.id === 'im-file' && e.target.files[0]) confirmImport(await e.target.files[0].text()); });
+
+// 別のタブでの変更と、日付が変わったときの残り日数を反映する
+addEventListener('storage', e => { if (e.key === KEY || e.key === null) { load(); render(); } });
+const tick = () => { if (shownKey !== viewKey()) render(); };
+document.addEventListener('visibilitychange', tick); setInterval(tick, 60000);
+
+load(); render(); if (loadError) toast(loadError);
+}
+</script>
+</body>
+</html>
